@@ -34,7 +34,7 @@ namespace CrucibleView
             if (l == null) { Console.Error.WriteLine("no free port from " + wantPort + " to " + (wantPort + 19)); return 1; }
             string url = "http://localhost:" + port + "/";
             if (sampleOutside) Outside.Start(); else Outside.Status = "off (--no-outside)";
-            Console.WriteLine("CrucibleView at " + url + "  (logs: " + sessions.Logs + ")  Ctrl+C to stop");
+            Console.WriteLine("CrucibleView " + Program.Version + " at " + url + "  (logs: " + sessions.Logs + ")  Ctrl+C to stop");
             if (openBrowser) OpenBrowser(url);
             while (l.IsListening)
             {

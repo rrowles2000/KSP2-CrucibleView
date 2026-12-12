@@ -12,8 +12,10 @@ namespace CrucibleView
     // (external/Crucible/src/Report, compiled in), so every verdict and report is the same as in the game.
     public static class Program
     {
+        public const string Version = "0.1.0";
+
         const string Usage =
-@"CrucibleView - outside viewer for KSP2-Crucible sessions
+@"CrucibleView " + Version + @" - outside viewer for KSP2-Crucible sessions
 
 usage: CrucibleView [--logs DIR | --game DIR] [COMMAND]
   serve [--port N] [--no-browser] [--no-outside]
@@ -50,6 +52,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
                 else if (a == "--no-browser") browser = false;
                 else if (a == "--no-outside") outside = false;
                 else if (a == "-h" || a == "--help" || a == "help") { Console.WriteLine(Usage); return 0; }
+                else if (a == "--version" || a == "-V") { Console.WriteLine("CrucibleView " + Version + " (Crucible report engine inside)"); return 0; }
                 else rest.Add(a);
             }
             if (rest.Count == 0) rest.Add("serve");
@@ -148,6 +151,17 @@ The game is found through Steam; override with --game, the KSP2 environment vari
             using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write)) Crash.WriteBundle(new Sessions(logs), dir, fs);
             Console.WriteLine(Path.GetFullPath(path));
             return 0;
+        }
+
+        // A path for showing on a page: the home folder as ~ (screenshots and shared pages then hold no user name).
+        public static string Pretty(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            foreach (var h in new[] { GameFinder.Home(), Environment.GetEnvironmentVariable("USERPROFILE") })
+                if (!string.IsNullOrEmpty(h) && path.StartsWith(h.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase)
+                    && (path.Length == h.TrimEnd('/', '\\').Length || path[h.TrimEnd('/', '\\').Length] == '/' || path[h.TrimEnd('/', '\\').Length] == '\\'))
+                    return "~" + path.Substring(h.TrimEnd('/', '\\').Length);
+            return path;
         }
 
         static string Ver(Digest d, string k) => d.Ver.TryGetValue(k, out var v) ? v : "-";

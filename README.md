@@ -9,18 +9,38 @@ so every verdict and report is the same one the game would give.
 
 Crucible works fully without this. CrucibleView is optional.
 
+![Live page](docs/live.png)
+
 ## Status
 
-**Early: step 5 of 6.** Web page for recorded sessions, a live page that follows the running game, CPU per thread + GPU readings taken from outside the game, an end-of-session view for crashes and hangs, and a bug bundle zip. Runs under mono or Proton on Linux. Not tested on Windows yet.
+**v0.1.0, first release.** Sessions list, reports and compare, a live page that follows the running game, CPU per
+thread + GPU readings taken from outside the game, an end view for crashes and hangs, and a bug bundle zip.
+Tested on Linux, under mono and under Proton, including a game killed mid-flight.
+**Windows: untested.** The same exe is meant to run there as is, but nobody has tried it yet: reports welcome
+(open an issue with what you saw, and the output of `CrucibleView.exe --version`).
 
 | Step | What | State |
 |---|---|---|
 | 1 | Repo, build, `sessions` / `digest` / `report` from the command line | done (reports byte-identical to the game's) |
 | 2 | Local web page (localhost only): sessions list, report, compare two | done |
 | 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | done |
-| 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | done (Linux; Windows written, untested) |
+| 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | done (Linux; Windows untested) |
 | 5 | End view (crash / hang) + bug bundle zip; runs under Proton | done (checked with the game killed mid-flight) |
-| 6 | Windows test, docs, release zip | - |
+| 6 | Docs, release zip | done (v0.1.0); Windows test still open |
+
+## Install
+
+Download `CrucibleView-<version>.zip` from [Releases](https://github.com/rrowles2000/KSP2-CrucibleView/releases) and
+unzip it anywhere (not into the game). You need KSP2 Redux with [Crucible](https://github.com/rrowles2000/KSP2-Crucible)
+installed: Crucible records the sessions, CrucibleView only reads them.
+
+- **Windows** (untested): double-click `CrucibleView.exe`. Needs .NET Framework 4.7.2+, which Windows 10 and 11 have.
+- **Linux, mono:** `mono CrucibleView.exe` (package `mono-complete` or your distribution's equivalent).
+- **Linux, no mono:** `./run-proton.sh` uses a Proton from your Steam libraries (see below).
+
+It opens http://localhost:8650/ in your browser. Leave it running while you play; close it with Ctrl+C.
+
+![Sessions list](docs/sessions.png)
 
 ## Use
 
@@ -60,6 +80,8 @@ grouped by mod, recent hitches and events. A status line on top says what the ga
 Because the viewer runs outside the game, the page keeps working when the game hangs or crashes.
 
 ## When the game crashes or hangs
+
+![End view](docs/end.png)
 
 When the game process is gone without a clean exit, or stops sending data while still alive, the live page turns red
 and links to two things (the sessions list has them too, as "end" and "zip", for every session without a clean exit):
@@ -102,6 +124,7 @@ the session folders it lists itself, and never writes into the game's folders.
 git clone --recurse-submodules https://github.com/rrowles2000/KSP2-CrucibleView.git
 cd KSP2-CrucibleView
 ./build.sh                    # Linux: mono (Proton's Roslyn csc if found, else csc, else mcs)
+./package.sh                  # build + dist/CrucibleView-<version>.zip (what the release holds)
 dotnet build -c Release       # Windows / any .NET SDK (untested so far)
 ```
 

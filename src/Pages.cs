@@ -21,7 +21,7 @@ namespace CrucibleView
             ids.Reverse(); // newest first
             var b = new StringBuilder(Extra);
             b.Append("<p class=\"bar\"><a href=\"/live\">Live: follow the game &rarr;</a></p><h1>Crucible sessions</h1>");
-            b.Append("<p class=\"sub\">" + ids.Count + " sessions in " + Code(s.Logs) + "</p>");
+            b.Append("<p class=\"sub\">" + ids.Count + " sessions in " + Code(Program.Pretty(s.Logs)) + "</p>");
             if (ids.Count == 0)
             {
                 b.Append(Missing("No sessions yet. Start the game with Crucible installed; each game start makes one session."));
@@ -54,7 +54,7 @@ namespace CrucibleView
             b.Append(t.ToString());
             b.Append("<p><button type=\"submit\">Compare</button></p></form>");
             b.Append("<p class=\"mut\">CrucibleView reads these folders from outside the game; the reports are made by Crucible's own report engine"
-                + " (the same as the game's \"Save report\"). Game: " + Code(game ?? "?") + "</p>");
+                + " (the same as the game's \"Save report\"). Game: " + Code(Program.Pretty(game) ?? "?") + " &middot; CrucibleView " + Program.Version + "</p>");
             return Page("Crucible sessions", b.ToString());
         }
 
