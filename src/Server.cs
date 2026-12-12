@@ -71,6 +71,23 @@ namespace CrucibleView
                         Send(res, 200, "application/json", feed.Json(q["s"], w));
                         return;
                     }
+                    case "/end":
+                    {
+                        string dir = sessions.Dir(q["s"] ?? "latest");
+                        if (dir == null) { Send(res, 404, "text/html", Pages.Error("No such session", q["s"] ?? "(none)")); return; }
+                        Send(res, 200, "text/html", Crash.View(sessions, dir));
+                        return;
+                    }
+                    case "/bundle":
+                    {
+                        string dir = sessions.Dir(q["s"] ?? "latest");
+                        if (dir == null) { Send(res, 404, "text/html", Pages.Error("No such session", q["s"] ?? "(none)")); return; }
+                        var ms = new MemoryStream();
+                        Crash.WriteBundle(sessions, dir, ms);
+                        res.AddHeader("Content-Disposition", "attachment; filename=\"" + Crash.BundleName(dir) + "\"");
+                        Send(res, 200, "application/zip", ms.ToArray());
+                        return;
+                    }
                     case "/favicon.ico": Send(res, 404, "text/plain", ""); return;
                     default: Send(res, 404, "text/html", Pages.Error("Not found", req.Url.AbsolutePath)); return;
                 }
@@ -115,11 +132,13 @@ namespace CrucibleView
             return q;
         }
 
-        static void Send(HttpListenerResponse res, int code, string type, string body)
+        static void Send(HttpListenerResponse res, int code, string type, string body) =>
+            Send(res, code, type + "; charset=utf-8", Encoding.UTF8.GetBytes(body));
+
+        static void Send(HttpListenerResponse res, int code, string type, byte[] bytes)
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(body);
             res.StatusCode = code;
-            res.ContentType = type + "; charset=utf-8";
+            res.ContentType = type;
             res.AddHeader("Cache-Control", "no-store");
             res.AddHeader("X-Content-Type-Options", "nosniff");
             res.ContentLength64 = bytes.Length;

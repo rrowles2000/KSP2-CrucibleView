@@ -11,7 +11,7 @@ namespace CrucibleView
             return Page("Crucible live", Style + "<p class=\"bar\"><a href=\"/\">&larr; Sessions</a><a id=\"rep\" href=\"/\">Full report</a>"
                 + "<span class=\"mut\">window <select id=\"win\"><option value=\"60\">1 min</option><option value=\"300\" selected>5 min</option>"
                 + "<option value=\"900\">15 min</option><option value=\"3600\">1 h</option></select></span></p>"
-                + "<h1>Crucible live</h1><p class=\"sub\" id=\"sub\">connecting...</p><div id=\"st\" class=\"st\"></div>"
+                + "<h1>Crucible live</h1><p class=\"sub\" id=\"sub\">connecting...</p><div id=\"st\" class=\"st\"></div><p id=\"endl\" class=\"bar\" hidden></p>"
                 + "<div class=\"tiles\" id=\"tiles\"></div>"
                 + "<h2>Frame time (ms)</h2><div id=\"c1\"></div><h2>Memory (MB)</h2><div id=\"c2\"></div>"
                 + "<h2>CPU, from outside the game (% of one core)</h2><p class=\"mut\" id=\"ost\"></p><div id=\"c3\"></div>"
@@ -68,6 +68,8 @@ async function tick(){
     $('sub').innerHTML='Session <code>'+esc(d.id)+'</code>'+(d.following?' (following the newest session)':'')+' &middot; game time '+clock(d.t_last);
     $('rep').href='/report?s='+encodeURIComponent(d.id);
     const st=$('st');st.className='st '+d.status.kind;st.textContent=d.status.text;
+    const bad=d.status.kind=='died'||d.status.kind=='hung',ids=encodeURIComponent(d.id);$('endl').hidden=!bad;
+    if(bad)$('endl').innerHTML='<a href=""/end?s='+ids+'"">What happened at the end (last 30 s of every file) &rarr;</a><a href=""/bundle?s='+ids+'"">Save bug bundle (zip)</a>';
     const p=d.perf,last=p.length?p[p.length-1]:null;
     const tile=(v,n)=>`<div class=""tile""><b>${v}</b><span>${n}</span></div>`;
     $('tiles').innerHTML=tile(last?f(last[1],0):'-','fps')+tile(last?f(last[3]):'-','frame p95 ms')+tile(last?f(last[4],0):'-','worst frame ms')+

@@ -18,10 +18,16 @@ namespace CrucibleView
     // Ported from ksp2-redux tools/liveview/threads.py (same columns and groups).
     public sealed class Outside
     {
+        // CRUCIBLEVIEW_DATA overrides (run-proton.sh sets it: Wine passes neither HOME nor XDG_DATA_HOME on, and
+        // mono and Proton runs then share one folder). Else Linux $XDG_DATA_HOME or ~/.local/share, Windows %LOCALAPPDATA%.
         public static string DataDir()
         {
-            string b = GameFinder.IsWindows ? Environment.GetEnvironmentVariable("LOCALAPPDATA")
-                : (Environment.GetEnvironmentVariable("XDG_DATA_HOME") ?? Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? ".", ".local", "share"));
+            string over = Environment.GetEnvironmentVariable("CRUCIBLEVIEW_DATA");
+            if (!string.IsNullOrEmpty(over)) return over.StartsWith("/", StringComparison.Ordinal) ? GameFinder.Unix(over) : over;
+            string xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME"), home = GameFinder.Home();
+            string b = GameFinder.IsWindows && !GameFinder.IsWine ? Environment.GetEnvironmentVariable("LOCALAPPDATA")
+                : !string.IsNullOrEmpty(xdg) && xdg.StartsWith("/", StringComparison.Ordinal) ? GameFinder.Unix(xdg)
+                : home != null ? Path.Combine(home, ".local", "share") : Environment.GetEnvironmentVariable("LOCALAPPDATA");
             return Path.Combine(b ?? ".", "CrucibleView");
         }
 
@@ -91,7 +97,7 @@ namespace CrucibleView
                         if (gpu == null) gpu = new Gpu();
                         gpu.Query();
                         GpuStatus = gpu.Status;
-                        if (readerPid != pid) { reader = GameFinder.IsWindows ? (ThreadReader)new WinThreads(pid) : new ProcThreads(pid); readerPid = pid; }
+                        if (readerPid != pid) { reader = GameFinder.LinuxProcs ? (ThreadReader)new ProcThreads(pid) : new WinThreads(pid); readerPid = pid; }
                         var s = reader.Sample();
                         // session being written now = newest, not ended
                         string sid = null; double tOff = double.NaN;
@@ -251,7 +257,7 @@ namespace CrucibleView
             {
                 var now = DateTime.UtcNow;
                 var th = new Dictionary<int, (string, long, int, long)>();
-                string bse = "/proc/" + pid + "/task";
+                string bse = Path.Combine(GameFinder.Proc, pid.ToString(CultureInfo.InvariantCulture), "task");
                 foreach (string d in Directory.GetDirectories(bse))
                 {
                     string raw;
@@ -271,7 +277,7 @@ namespace CrucibleView
                     catch (Exception) { }
                     th[int.Parse(Path.GetFileName(d), CultureInfo.InvariantCulture)] = (name, ticks, cpu, migr);
                 }
-                var sysLine = File.ReadLines("/proc/stat").First().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(x => long.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                var sysLine = File.ReadLines(Path.Combine(GameFinder.Proc, "stat")).First().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(x => long.Parse(x, CultureInfo.InvariantCulture)).ToArray();
                 long idle = sysLine[3] + (sysLine.Length > 4 ? sysLine[4] : 0), total = sysLine.Sum(), busy = total - idle;
                 var p = prev; var pa = prevAt; long pb = prevBusy, pt = prevTotal;
                 prev = th; prevAt = now; prevBusy = busy; prevTotal = total;
@@ -369,25 +375,55 @@ namespace CrucibleView
             public string Status = "starting";
             bool missing;
 
+            // Under Proton the Linux nvidia-smi is started by its Z: path (Wine runs Linux programs it is given).
+            const string Query_ = "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.gr,power.draw --format=csv,noheader,nounits";
+
             public void Query()
             {
                 Latest = null;
                 if (missing) return;
                 try
                 {
-                    var psi = new ProcessStartInfo("nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.gr,power.draw --format=csv,noheader,nounits")
-                    { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-                    using (var p = Process.Start(psi))
-                    {
-                        var outTask = p.StandardOutput.ReadToEndAsync(); p.StandardError.ReadToEndAsync();
-                        if (!p.WaitForExit(3000)) { try { p.Kill(); } catch (Exception) { } Status = "nvidia-smi did not answer in 3 s"; return; }
-                        string line = (outTask.Result ?? "").Split('\n')[0];
-                        var f = line.Split(',').Select(x => double.TryParse(x.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : double.NaN).ToArray();
-                        if (f.Length >= 6) { Latest = f.Take(6).ToArray(); Status = "nvidia-smi"; }
-                        else Status = "nvidia-smi gave no readings";
-                    }
+                    string line = GameFinder.IsWine ? QueryWine() : QueryNative();
+                    if (line == null) return;
+                    var f = line.Split('\n')[0].Split(',').Select(x => double.TryParse(x.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : double.NaN).ToArray();
+                    if (f.Length >= 6) { Latest = f.Take(6).ToArray(); Status = "nvidia-smi"; }
+                    else Status = "nvidia-smi gave no readings";
                 }
                 catch (Exception) { missing = true; Status = "no nvidia-smi (GPU readings need an NVIDIA card and its driver tools)"; }
+            }
+
+            string QueryNative()
+            {
+                var psi = new ProcessStartInfo("nvidia-smi", Query_) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+                using (var p = Process.Start(psi))
+                {
+                    var outTask = p.StandardOutput.ReadToEndAsync(); p.StandardError.ReadToEndAsync();
+                    if (!p.WaitForExit(3000)) { try { p.Kill(); } catch (Exception) { } Status = "nvidia-smi did not answer in 3 s"; return null; }
+                    return outTask.Result ?? "";
+                }
+            }
+
+            // Under Wine a Linux program runs, but its output does not come back through a pipe: the Linux shell writes it
+            // to a file in the viewer's folder (renamed when complete), read from drive Z:.
+            string QueryWine()
+            {
+                if (!File.Exists(GameFinder.Unix("/bin/sh"))) { missing = true; Status = "no /bin/sh under Wine"; return null; }
+                string dir = DataDir(); Directory.CreateDirectory(dir);
+                string win = Path.Combine(dir, "nvidia-smi.txt");
+                string unix = win.StartsWith("Z:", StringComparison.OrdinalIgnoreCase) ? win.Substring(2).Replace('\\', '/') : null;
+                if (unix == null) { missing = true; Status = "viewer folder not on drive Z:"; return null; }
+                try { File.Delete(win); } catch (Exception) { }
+                string q = "'" + unix.Replace("'", "'\\''") + "'";
+                string cmd = "command -v nvidia-smi >/dev/null || { echo NONE > " + q + "; exit; }; nvidia-smi " + Query_ + " > " + q + ".part 2>/dev/null; mv " + q + ".part " + q;
+                using (var p = Process.Start(new ProcessStartInfo(GameFinder.Unix("/bin/sh"), "-c \"" + cmd + "\"") { UseShellExecute = false, CreateNoWindow = true }))
+                    p.WaitForExit(3000);
+                // the Linux process is not the one Wine waits on: give the file up to 3 s
+                for (int i = 0; i < 60 && !File.Exists(win); i++) System.Threading.Thread.Sleep(50);
+                if (!File.Exists(win)) { Status = "nvidia-smi did not answer in 3 s"; return null; }
+                string text = File.ReadAllText(win);
+                if (text.StartsWith("NONE", StringComparison.Ordinal)) { missing = true; Status = "no nvidia-smi (GPU readings need an NVIDIA card and its driver tools)"; return null; }
+                return text;
             }
         }
 

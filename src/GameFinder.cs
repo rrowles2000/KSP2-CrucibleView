@@ -12,6 +12,39 @@ namespace CrucibleView
 
         public static bool IsWindows => Path.DirectorySeparatorChar == '\\';
 
+        // Running under Wine / Proton on Linux: the Linux files are on drive Z:, and the game (in its own Proton
+        // prefix) is found through Linux's /proc, not through Windows' process list.
+        public static readonly bool IsWine = DetectWine();
+        public static string Proc => IsWine ? @"Z:\proc" : "/proc";
+        public static bool LinuxProcs => !IsWindows || IsWine;
+
+        // A Linux path as this process sees it (Z:\home\... under Wine).
+        public static string Unix(string path) => IsWine ? "Z:" + path.Replace('/', '\\') : path;
+
+        // Linux home folder: $HOME, or under Wine also WINEHOMEDIR (\??\Z:\home\user).
+        public static string Home()
+        {
+            string h = Environment.GetEnvironmentVariable("HOME");
+            if (!IsWindows) return h ?? "";
+            if (!IsWine) return null;
+            if (!string.IsNullOrEmpty(h) && h.StartsWith("/", StringComparison.Ordinal)) return Unix(h);
+            string w = Environment.GetEnvironmentVariable("WINEHOMEDIR");
+            if (!string.IsNullOrEmpty(w)) return w.StartsWith(@"\??\", StringComparison.Ordinal) ? w.Substring(4) : w;
+            return null;
+        }
+
+        static bool DetectWine()
+        {
+            if (Path.DirectorySeparatorChar != '\\') return false;
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"Software\Wine"))
+                    if (k == null) return false;
+                return Directory.Exists(@"Z:\proc\self");
+            }
+            catch (Exception) { return false; }
+        }
+
         public static string FindLogs(string logsArg, string gameArg)
         {
             if (!string.IsNullOrEmpty(logsArg)) return logsArg;
@@ -36,7 +69,14 @@ namespace CrucibleView
         public static List<string> SteamLibraries()
         {
             var roots = new List<string>();
-            if (IsWindows)
+            if (IsWine)
+            {
+                string home = Home();
+                if (home != null)
+                    foreach (var sub in new[] { @".steam\steam", @".local\share\Steam", @".var\app\com.valvesoftware.Steam\.local\share\Steam" })
+                        roots.Add(Path.Combine(home, sub));
+            }
+            else if (IsWindows)
             {
                 foreach (var v in new[] { "ProgramFiles(x86)", "ProgramFiles" })
                 {
@@ -62,7 +102,10 @@ namespace CrucibleView
                 try
                 {
                     foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
-                        Add(libs, m.Groups[1].Value.Replace("\\\\", "\\"));
+                    {
+                        string lib = m.Groups[1].Value.Replace("\\\\", "\\");
+                        Add(libs, IsWine && lib.StartsWith("/", StringComparison.Ordinal) ? Unix(lib) : lib);
+                    }
                 }
                 catch (Exception) { }
             }

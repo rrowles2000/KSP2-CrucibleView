@@ -39,6 +39,8 @@ namespace CrucibleView
                 int p = v.Count(x => x.Sev == 0), w = v.Count(x => x.Sev == 1);
                 var top = v.FirstOrDefault(x => x.Sev <= 1);
                 string exit = d.CleanExit == true ? "<span class=\"good\">clean</span>" : d.CleanExit == false ? "<span class=\"bad\">NOT clean</span>" : "<span class=\"mut\">running / died</span>";
+                string endLink = " <a href=\"/end?s=" + Uri.EscapeDataString(id) + "\">end</a> <a href=\"/bundle?s=" + Uri.EscapeDataString(id) + "\">zip</a>";
+                if (d.CleanExit != true) exit += endLink;
                 double secs = d.Perf != null && d.Perf.Count > 0 ? d.Perf[d.Perf.Count - 1].T - d.Perf[0].T : double.NaN;
                 t.Row(
                     "<input type=\"radio\" name=\"s\" value=\"" + Esc(id) + "\"" + (i == 0 ? " checked" : "") + ">",

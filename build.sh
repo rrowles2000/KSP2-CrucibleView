@@ -12,7 +12,7 @@ if grep -l "UnityEngine\|using Crucible.Core" $(ls "$ENGINE"/*.cs | grep -v Repo
 fi
 mkdir -p bin obj
 SRC=$( (find src -name '*.cs'; ls "$ENGINE"/*.cs | grep -v ReportPart.cs) | sort)
-REFS="-r:System.dll -r:System.Core.dll"
+REFS="-r:System.dll -r:System.Core.dll -r:System.IO.Compression.dll"
 if [ -n "${CSC:-}" ]; then CMD=($CSC)
 elif command -v csc >/dev/null; then CMD=(csc)
 else

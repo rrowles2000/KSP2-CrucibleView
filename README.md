@@ -11,7 +11,7 @@ Crucible works fully without this. CrucibleView is optional.
 
 ## Status
 
-**Early: step 4 of 6.** Web page for recorded sessions, a live page that follows the running game, and CPU per thread + GPU readings taken from outside the game. Not tested on Windows yet.
+**Early: step 5 of 6.** Web page for recorded sessions, a live page that follows the running game, CPU per thread + GPU readings taken from outside the game, an end-of-session view for crashes and hangs, and a bug bundle zip. Runs under mono or Proton on Linux. Not tested on Windows yet.
 
 | Step | What | State |
 |---|---|---|
@@ -19,7 +19,7 @@ Crucible works fully without this. CrucibleView is optional.
 | 2 | Local web page (localhost only): sessions list, report, compare two | done |
 | 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | done |
 | 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | done (Linux; Windows written, untested) |
-| 5 | Hang / crash view + bug bundle zip | - |
+| 5 | End view (crash / hang) + bug bundle zip; runs under Proton | done (checked offline; a real game kill still to check) |
 | 6 | Windows test, docs, release zip | - |
 
 ## Use
@@ -33,9 +33,10 @@ CrucibleView [serve] [--port N] [--no-browser]   # the web page (the next free p
 CrucibleView sessions                  # every recorded session: length, loads, clean exit, problems / warnings
 CrucibleView digest [SESSION]          # summary + verdicts (default: the newest session)
 CrucibleView report SESSION [COMPARE]  # HTML report, written to <session>/report-view.html or --out FILE
+CrucibleView bundle [SESSION]          # bug bundle zip, written to crucible-bundle-<session>.zip or --out FILE
 ```
 
-Linux: `mono bin/CrucibleView.exe ...`. Windows: `bin\CrucibleView.exe ...` (needs .NET Framework 4.7.2+,
+Linux: `mono bin/CrucibleView.exe ...`, or with no mono: `./run-proton.sh ...` (below). Windows: `bin\CrucibleView.exe ...` (needs .NET Framework 4.7.2+,
 which Windows 10 and 11 already have).
 
 The game folder is found through Steam's library list. Override with `--game DIR`, the `KSP2` environment
@@ -57,6 +58,26 @@ grouped by mod, recent hitches and events. A status line on top says what the ga
 | Session ended | the game closed cleanly |
 
 Because the viewer runs outside the game, the page keeps working when the game hangs or crashes.
+
+## When the game crashes or hangs
+
+When the game process is gone without a clean exit, or stops sending data while still alive, the live page turns red
+and links to two things (the sessions list has them too, as "end" and "zip", for every session without a clean exit):
+
+- **End view** (`/end?s=SESSION`): the last 30 seconds of every file the session wrote, the last exceptions with their
+  stacks, the verdicts, and the outside readings up to the end (on a hang they go on past the game's last data).
+- **Bug bundle** (`/bundle?s=SESSION`, or `CrucibleView bundle SESSION`): one zip with every file of the session, the
+  viewer's outside readings, the full report and the end view, plus a README saying what is in it. Nothing is sent
+  anywhere; attach the zip to a bug report yourself. It holds timings, memory, loads, exceptions, the mod list and the
+  game / OS versions: no saves, screenshots or personal files.
+
+## Linux without mono: Proton
+
+`./run-proton.sh [command] [options]` runs the same Windows exe under Proton (the newest "Proton N.N" in your Steam
+libraries, or `PROTON=<folder>`). It gets its own Proton prefix in `~/.local/share/CrucibleView/proton-prefix`
+(made on the first run), never the game's, so it cannot disturb the running game. Under Proton the viewer still
+reads the game process and its threads through Linux's `/proc` and runs Linux's `nvidia-smi`, and it saves its
+readings in the same folder as a mono run.
 
 ## Readings from outside the game
 

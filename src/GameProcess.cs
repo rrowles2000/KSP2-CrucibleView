@@ -5,7 +5,7 @@ using System.IO;
 namespace CrucibleView
 {
     // Is the game process alive? Linux (Proton): a process whose argv[0] ends in KSP2_x64.exe (the Steam / Proton
-    // wrappers only carry it as a later argument). Windows: a process named KSP2_x64. Checked at most every 2 s.
+    // wrappers only carry it as a later argument); also under Proton, via Z:\\proc. Windows: a process named KSP2_x64. Checked at most every 2 s.
     public static class GameProcess
     {
         static DateTime checkedAt = DateTime.MinValue;
@@ -17,7 +17,7 @@ namespace CrucibleView
             {
                 if ((DateTime.UtcNow - checkedAt).TotalSeconds < 2) return pid;
                 checkedAt = DateTime.UtcNow;
-                pid = GameFinder.IsWindows ? FindWindows() : FindProc();
+                pid = GameFinder.LinuxProcs ? FindProc() : FindWindows();
                 return pid;
             }
         }
@@ -34,7 +34,7 @@ namespace CrucibleView
             int best = 0; long bestRss = -1;
             try
             {
-                foreach (string d in Directory.GetDirectories("/proc"))
+                foreach (string d in Directory.GetDirectories(GameFinder.Proc))
                 {
                     string name = Path.GetFileName(d);
                     if (name.Length == 0 || name[0] < '0' || name[0] > '9') continue;

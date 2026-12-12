@@ -23,6 +23,8 @@ usage: CrucibleView [--logs DIR | --game DIR] [COMMAND]
   digest [SESSION]            summary + verdicts of one session (default: newest)
   report SESSION [COMPARE]    write the HTML report (as the game's 'Save report') to --out FILE,
                               default <session>/report-view.html (never overwrites the game's report.html)
+  bundle [SESSION]            bug bundle zip (session files, outside readings, report, end view) to --out FILE,
+                              default crucible-bundle-<session>.zip in the current folder
 SESSION = a folder name from 'sessions' (e.g. 20261212-011402), 'latest', or a full path.
 The game is found through Steam; override with --game, the KSP2 environment variable, or --logs.";
 
@@ -64,6 +66,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
                 case "report":
                     if (rest.Count < 2) { Console.Error.WriteLine("report needs a SESSION"); return 2; }
                     return ReportCmd(Resolve(logs, rest[1]), rest.Count > 2 ? Resolve(logs, rest[2]) : null, outArg);
+                case "bundle": return BundleCmd(logs, Resolve(logs, rest.Count > 1 ? rest[1] : "latest"), outArg);
                 default: Console.Error.WriteLine("unknown command: " + rest[0] + "\n\n" + Usage); return 2;
             }
         }
@@ -136,6 +139,14 @@ The game is found through Steam; override with --game, the KSP2 environment vari
             string path = outFile ?? Path.Combine(dir, "report-view.html");
             File.WriteAllText(path, html, new UTF8Encoding(false));
             Console.WriteLine(path);
+            return 0;
+        }
+
+        static int BundleCmd(string logs, string dir, string outFile)
+        {
+            string path = outFile ?? Crash.BundleName(dir);
+            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write)) Crash.WriteBundle(new Sessions(logs), dir, fs);
+            Console.WriteLine(Path.GetFullPath(path));
             return 0;
         }
 

@@ -16,4 +16,7 @@
     <!-- Crucible's report engine (submodule): everything in src/Report except the in-game tab. -->
     <Compile Include="external\Crucible\src\Report\*.cs" Exclude="external\Crucible\src\Report\ReportPart.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
 </Project>
