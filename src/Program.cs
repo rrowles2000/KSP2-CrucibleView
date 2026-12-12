@@ -15,7 +15,8 @@ namespace CrucibleView
         const string Usage =
 @"CrucibleView - outside viewer for KSP2-Crucible sessions
 
-usage: CrucibleView [--logs DIR | --game DIR] COMMAND
+usage: CrucibleView [--logs DIR | --game DIR] [COMMAND]
+  serve [--port N] [--no-browser]   local web page (the default with no command): sessions, reports, compare
   sessions                    list recorded sessions, newest last
   digest [SESSION]            summary + verdicts of one session (default: newest)
   report SESSION [COMPARE]    write the HTML report (as the game's 'Save report') to --out FILE,
@@ -31,7 +32,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
 
         static int Run(string[] args)
         {
-            string logsArg = null, gameArg = null, outArg = null;
+            string logsArg = null, gameArg = null, outArg = null; int port = 8650; bool browser = true;
             var rest = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
@@ -41,10 +42,12 @@ The game is found through Steam; override with --game, the KSP2 environment vari
                     string v = args[++i];
                     if (a == "--logs") logsArg = v; else if (a == "--game") gameArg = v; else outArg = v;
                 }
+                else if (a == "--port" && i + 1 < args.Length) port = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                else if (a == "--no-browser") browser = false;
                 else if (a == "-h" || a == "--help" || a == "help") { Console.WriteLine(Usage); return 0; }
                 else rest.Add(a);
             }
-            if (rest.Count == 0) { Console.WriteLine(Usage); return 0; }
+            if (rest.Count == 0) rest.Add("serve");
 
             string logs = GameFinder.FindLogs(logsArg, gameArg);
             if (logs == null) { Console.Error.WriteLine("KSP2 not found; give --game DIR or --logs DIR"); return 1; }
@@ -52,7 +55,8 @@ The game is found through Steam; override with --game, the KSP2 environment vari
 
             switch (rest[0])
             {
-                case "sessions": return Sessions(logs);
+                case "serve": return new Server(new Sessions(logs), GameFinder.FindGame(gameArg)).Run(port, browser);
+                case "sessions": return SessionsCmd(logs);
                 case "digest": return DigestCmd(Resolve(logs, rest.Count > 1 ? rest[1] : "latest"));
                 case "report":
                     if (rest.Count < 2) { Console.Error.WriteLine("report needs a SESSION"); return 2; }
@@ -79,7 +83,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
             throw new Exception("no such session: " + s);
         }
 
-        static int Sessions(string logs)
+        static int SessionsCmd(string logs)
         {
             Console.WriteLine(logs);
             foreach (string dir in SessionDirs(logs))
@@ -134,7 +138,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
 
         static string Ver(Digest d, string k) => d.Ver.TryGetValue(k, out var v) ? v : "-";
 
-        static string Dur(double s)
+        public static string Dur(double s)
         {
             if (double.IsNaN(s)) return "-";
             int t = (int)Math.Round(s);
