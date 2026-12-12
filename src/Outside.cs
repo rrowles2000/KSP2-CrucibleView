@@ -31,6 +31,12 @@ namespace CrucibleView
             return Path.Combine(b ?? ".", "CrucibleView");
         }
 
+        static bool Alive(int pid)
+        {
+            if (GameFinder.LinuxProcs) return Directory.Exists(Path.Combine(GameFinder.Proc, pid.ToString(CultureInfo.InvariantCulture)));
+            try { using (var p = Process.GetProcessById(pid)) return !p.HasExited; } catch (Exception) { return false; }
+        }
+
         static readonly (string Name, Regex Rx)[] Groups =
         {
             ("job", new Regex(@"Job\.?Worker|JobWorker|^Worker ?\d|Background ?Job", RegexOptions.IgnoreCase)),
@@ -137,7 +143,12 @@ namespace CrucibleView
                             lock (gate) { points.Add(p); if (points.Count > 7200) points.RemoveRange(0, points.Count - 7200); }
                     }
                 }
-                catch (Exception e) { Status = "error: " + e.Message; }
+                catch (Exception e)
+                {
+                    // the process list is checked every 2 s: a game that just ended fails here first
+                    Status = readerPid != 0 && !Alive(readerPid) ? "the game process ended" : "error: " + e.Message;
+                    if (Status == "the game process ended") { reader = null; readerPid = 0; }
+                }
                 var wait = next - DateTime.UtcNow;
                 if (wait > TimeSpan.Zero) Thread.Sleep(wait);
             }

@@ -19,7 +19,7 @@ Crucible works fully without this. CrucibleView is optional.
 | 2 | Local web page (localhost only): sessions list, report, compare two | done |
 | 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | done |
 | 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | done (Linux; Windows written, untested) |
-| 5 | End view (crash / hang) + bug bundle zip; runs under Proton | done (checked offline; a real game kill still to check) |
+| 5 | End view (crash / hang) + bug bundle zip; runs under Proton | done (checked with the game killed mid-flight) |
 | 6 | Windows test, docs, release zip | - |
 
 ## Use
