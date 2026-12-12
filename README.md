@@ -11,14 +11,14 @@ Crucible works fully without this. CrucibleView is optional.
 
 ## Status
 
-**Early: step 3 of 6.** Web page for recorded sessions and a live page that follows the running game. Not tested on Windows yet.
+**Early: step 4 of 6.** Web page for recorded sessions, a live page that follows the running game, and CPU per thread + GPU readings taken from outside the game. Not tested on Windows yet.
 
 | Step | What | State |
 |---|---|---|
 | 1 | Repo, build, `sessions` / `digest` / `report` from the command line | done (reports byte-identical to the game's) |
 | 2 | Local web page (localhost only): sessions list, report, compare two | done |
 | 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | done |
-| 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | - |
+| 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | done (Linux; Windows written, untested) |
 | 5 | Hang / crash view + bug bundle zip | - |
 | 6 | Windows test, docs, release zip | - |
 
@@ -57,6 +57,18 @@ grouped by mod, recent hitches and events. A status line on top says what the ga
 | Session ended | the game closed cleanly |
 
 Because the viewer runs outside the game, the page keeps working when the game hangs or crashes.
+
+## Readings from outside the game
+
+While the game runs, the viewer also samples, once a second:
+- **CPU per thread** (Linux: `/proc`; Windows: the process's thread list): the game's main thread as % of one core,
+  the job workers and render / DXVK threads summed, the whole game in cores, and the busiest threads by name.
+  A main thread near 100% means the game is waiting on that one thread.
+- **GPU** (NVIDIA only, through `nvidia-smi` if it is installed): busy %, memory used, temperature, clock, power.
+
+These go into the viewer's own folder, never the game's: `~/.local/share/CrucibleView/sessions/<session>/` on Linux,
+`%LOCALAPPDATA%\CrucibleView\sessions\<session>\` on Windows (`threads.csv`, `gpu.csv`, game time in `t_game`).
+Turn it off with `--no-outside`.
 
 ## Safety
 

@@ -14,8 +14,11 @@ namespace CrucibleView
                 + "<h1>Crucible live</h1><p class=\"sub\" id=\"sub\">connecting...</p><div id=\"st\" class=\"st\"></div>"
                 + "<div class=\"tiles\" id=\"tiles\"></div>"
                 + "<h2>Frame time (ms)</h2><div id=\"c1\"></div><h2>Memory (MB)</h2><div id=\"c2\"></div>"
+                + "<h2>CPU, from outside the game (% of one core)</h2><p class=\"mut\" id=\"ost\"></p><div id=\"c3\"></div>"
+                + "<h2>GPU, from outside the game</h2><div id=\"c4\"></div>"
                 + "<div class=\"two\"><div><h2>Scene loads</h2><div id=\"loads\"></div></div><div><h2>Exceptions</h2><div id=\"exc\"></div></div></div>"
                 + "<div class=\"two\"><div><h2>Recent hitches</h2><div id=\"hit\"></div></div><div><h2>Recent events</h2><div id=\"ev\"></div></div></div>"
+                + "<h2>Busiest threads now</h2><div id=\"top\"></div>"
                 + "<script>const WANT=\"" + s + "\";" + Script + "</script>");
         }
 
@@ -74,6 +77,14 @@ async function tick(){
     const s1=[{i:2,n:'median',c:COL[0]},{i:3,n:'p95',c:COL[1]},{i:4,n:'worst',c:COL[2]}];s1.cap=250;
     chart($('c1'),p,s1,vl,'ms');
     chart($('c2'),p,[{i:6,n:'Mono heap',c:COL[0]},{i:7,n:'VRAM',c:COL[1]}],vl,'MB');
+    const o=d.outside||{pts:[],top:[]},op=o.pts,ol=op.length?op[op.length-1]:null;
+    $('tiles').innerHTML+=tile(ol?f(ol[1],0)+'%':'-','main thread CPU')+tile(ol?f(ol[2],1):'-','game CPU cores')+tile(ol?f(ol[6],0)+'%':'-','GPU busy')+
+      tile(ol?f(ol[8],0)+' &deg;C':'-','GPU temp')+tile(ol?f(ol[10],0)+' W':'-','GPU power');
+    $('ost').textContent='Sampler: '+(o.status||'-')+' · GPU: '+(o.gpu||'-')+'. Main thread near 100% = the game waits on that one thread.';
+    chart($('c3'),op,[{i:1,n:'main thread',c:COL[2]},{i:3,n:'job workers (sum)',c:COL[0]},{i:4,n:'render + DXVK (sum)',c:COL[3]}],vl,'%');
+    const s4=[{i:6,n:'GPU busy %',c:COL[0]},{i:8,n:'temperature °C',c:COL[1]}];s4.cap=100;
+    chart($('c4'),op,s4,vl,'');
+    $('top').innerHTML=table(['% of a core','Thread','Id'],o.top.map(r=>[f(r[0]),esc(r[2]),esc(r[1])]));
     $('loads').innerHTML=table(['Load','To','Seconds','Worst frame 10 s','Mono before','Mono after'],d.loads.slice(-12).reverse().map(r=>[esc(r[0]),esc(r[1]),f(r[2]),f(r[3],0),f(r[5],0),f(r[6],0)]));
     $('exc').innerHTML=table(['Count','Mod','Type','Message'],d.exc.map(r=>[esc(r[3]),'<b>'+esc(r[0])+'</b>',esc(r[1]),'<span class=""mono"">'+esc(r[2])+'</span>']));
     $('hit').innerHTML=table(['Game time','Frame ms','Load'],d.hitches.slice().reverse().map(h=>[clock(h[0]),f(h[1],0),f(h[2],0)]))+(d.hitch_count?'<p class=""mut"">'+d.hitch_count+' in all, worst '+f(d.hitch_worst,0)+' ms</p>':'');

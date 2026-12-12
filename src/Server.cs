@@ -18,9 +18,10 @@ namespace CrucibleView
         readonly LiveFeed feed;
         int port;
 
-        public Server(Sessions s, string game) { sessions = s; this.game = game; feed = new LiveFeed(s); }
+        public Server(Sessions s, string game) { sessions = s; this.game = game; Outside = new Outside(s); feed = new LiveFeed(s, Outside); }
+        public readonly Outside Outside;
 
-        public int Run(int wantPort, bool openBrowser)
+        public int Run(int wantPort, bool openBrowser, bool sampleOutside = true)
         {
             HttpListener l = null;
             for (port = wantPort; port < wantPort + 20; port++)
@@ -32,6 +33,7 @@ namespace CrucibleView
             }
             if (l == null) { Console.Error.WriteLine("no free port from " + wantPort + " to " + (wantPort + 19)); return 1; }
             string url = "http://localhost:" + port + "/";
+            if (sampleOutside) Outside.Start(); else Outside.Status = "off (--no-outside)";
             Console.WriteLine("CrucibleView at " + url + "  (logs: " + sessions.Logs + ")  Ctrl+C to stop");
             if (openBrowser) OpenBrowser(url);
             while (l.IsListening)

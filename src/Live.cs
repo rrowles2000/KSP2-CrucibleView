@@ -141,8 +141,9 @@ namespace CrucibleView
         // long and Crucible can only write load_start after it, so 5 s alone gave a false alarm at every load.
         const int StallS = 5, HungS = 20, HungLoadingS = 90;
         readonly Sessions sessions;
+        readonly Outside outside;
         Live live;
-        public LiveFeed(Sessions s) { sessions = s; }
+        public LiveFeed(Sessions s, Outside o) { sessions = s; outside = o; }
 
         public string Json(string want, double window)
         {
@@ -240,6 +241,19 @@ namespace CrucibleView
                 j.Row(new[] { parts[0], parts[1], parts[2], l.ExcCount[k][0].ToString(CultureInfo.InvariantCulture) });
             }
             j.EndArr();
+            // readings from outside the game (CPU per thread, GPU)
+            var os = outside.Snapshot(l.Id);
+            j.Key("outside"); j.Open();
+            j.Str("status", os.Status); j.Str("gpu", os.Gpu);
+            j.Key("pts"); j.Arr();
+            foreach (var p in os.Pts)
+                if (double.IsNaN(last) || p.T >= last - window - 2)
+                    j.Row(new[] { p.T, p.Main, p.ProcCores, p.Job, p.Gfx, p.SysCores, p.GpuUtil, p.Vram, p.Temp, p.Clock, p.Power });
+            j.EndArr();
+            j.Key("top"); j.Arr();
+            foreach (var t in os.Top) j.Row(new[] { t.Item1.ToString("0.0", CultureInfo.InvariantCulture), t.Item2.ToString(CultureInfo.InvariantCulture), t.Item3 });
+            j.EndArr();
+            j.Close();
             j.Close();
             return j.ToString();
         }

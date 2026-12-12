@@ -16,7 +16,9 @@ namespace CrucibleView
 @"CrucibleView - outside viewer for KSP2-Crucible sessions
 
 usage: CrucibleView [--logs DIR | --game DIR] [COMMAND]
-  serve [--port N] [--no-browser]   local web page (the default with no command): sessions, reports, compare
+  serve [--port N] [--no-browser] [--no-outside]
+                              local web page (the default with no command): sessions, reports, compare, live;
+                              while the game runs it also samples CPU per thread + GPU (--no-outside: don't)
   sessions                    list recorded sessions, newest last
   digest [SESSION]            summary + verdicts of one session (default: newest)
   report SESSION [COMPARE]    write the HTML report (as the game's 'Save report') to --out FILE,
@@ -32,7 +34,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
 
         static int Run(string[] args)
         {
-            string logsArg = null, gameArg = null, outArg = null; int port = 8650; bool browser = true;
+            string logsArg = null, gameArg = null, outArg = null; int port = 8650; bool browser = true, outside = true;
             var rest = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
@@ -44,6 +46,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
                 }
                 else if (a == "--port" && i + 1 < args.Length) port = int.Parse(args[++i], CultureInfo.InvariantCulture);
                 else if (a == "--no-browser") browser = false;
+                else if (a == "--no-outside") outside = false;
                 else if (a == "-h" || a == "--help" || a == "help") { Console.WriteLine(Usage); return 0; }
                 else rest.Add(a);
             }
@@ -55,7 +58,7 @@ The game is found through Steam; override with --game, the KSP2 environment vari
 
             switch (rest[0])
             {
-                case "serve": return new Server(new Sessions(logs), GameFinder.FindGame(gameArg)).Run(port, browser);
+                case "serve": return new Server(new Sessions(logs), GameFinder.FindGame(gameArg)).Run(port, browser, outside);
                 case "sessions": return SessionsCmd(logs);
                 case "digest": return DigestCmd(Resolve(logs, rest.Count > 1 ? rest[1] : "latest"));
                 case "report":

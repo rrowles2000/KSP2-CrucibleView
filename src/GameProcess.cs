@@ -28,23 +28,30 @@ namespace CrucibleView
             return 0;
         }
 
+        // The game process with the most memory if several match (threads.py find_game).
         static int FindProc()
         {
+            int best = 0; long bestRss = -1;
             try
             {
                 foreach (string d in Directory.GetDirectories("/proc"))
                 {
                     string name = Path.GetFileName(d);
                     if (name.Length == 0 || name[0] < '0' || name[0] > '9') continue;
-                    string cmd;
-                    try { cmd = File.ReadAllText(Path.Combine(d, "cmdline")); } catch (Exception) { continue; }
-                    int z = cmd.IndexOf('\0');
-                    string argv0 = z < 0 ? cmd : cmd.Substring(0, z);
-                    if (argv0.EndsWith("KSP2_x64.exe", StringComparison.OrdinalIgnoreCase)) return int.Parse(name);
+                    try
+                    {
+                        string cmd = File.ReadAllText(Path.Combine(d, "cmdline"));
+                        int z = cmd.IndexOf('\0');
+                        string argv0 = (z < 0 ? cmd : cmd.Substring(0, z)).TrimEnd();
+                        if (!argv0.EndsWith("KSP2_x64.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                        long rss = long.Parse(File.ReadAllText(Path.Combine(d, "statm")).Split(' ')[1]);
+                        if (rss > bestRss) { bestRss = rss; best = int.Parse(name); }
+                    }
+                    catch (Exception) { }
                 }
             }
             catch (Exception) { }
-            return 0;
+            return best;
         }
     }
 }
