@@ -1,0 +1,3 @@
+[submodule "external/Crucible"]
+	path = external/Crucible
+	url = https://github.com/rrowles2000/KSP2-Crucible.git

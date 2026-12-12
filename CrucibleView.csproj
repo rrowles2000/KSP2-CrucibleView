@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows / any .NET SDK: dotnet build -c Release  -> bin\CrucibleView.exe. Linux without an SDK: ./build.sh (mono). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>CrucibleView</AssemblyName>
+    <RootNamespace>CrucibleView</RootNamespace>
+    <OutputPath>bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <!-- Crucible's report engine (submodule): everything in src/Report except the in-game tab. -->
+    <Compile Include="external\Crucible\src\Report\*.cs" Exclude="external\Crucible\src\Report\ReportPart.cs" />
+  </ItemGroup>
+</Project>
