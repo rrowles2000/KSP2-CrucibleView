@@ -20,7 +20,7 @@ namespace CrucibleView
             var ids = s.Ids();
             ids.Reverse(); // newest first
             var b = new StringBuilder(Extra);
-            b.Append("<h1>Crucible sessions</h1>");
+            b.Append("<p class=\"bar\"><a href=\"/live\">Live: follow the game &rarr;</a></p><h1>Crucible sessions</h1>");
             b.Append("<p class=\"sub\">" + ids.Count + " sessions in " + Code(s.Logs) + "</p>");
             if (ids.Count == 0)
             {

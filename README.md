@@ -11,13 +11,13 @@ Crucible works fully without this. CrucibleView is optional.
 
 ## Status
 
-**Early: step 2 of 6.** Local web page for recorded sessions. The live page for a running game comes next. Not tested on Windows yet.
+**Early: step 3 of 6.** Web page for recorded sessions and a live page that follows the running game. Not tested on Windows yet.
 
 | Step | What | State |
 |---|---|---|
 | 1 | Repo, build, `sessions` / `digest` / `report` from the command line | done (reports byte-identical to the game's) |
 | 2 | Local web page (localhost only): sessions list, report, compare two | done |
-| 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | - |
+| 3 | Live page: follows a running session (frame times, loads, hitches, exceptions) | done |
 | 4 | Outside readings: CPU per thread, GPU (nvidia-smi) | - |
 | 5 | Hang / crash view + bug bundle zip | - |
 | 6 | Windows test, docs, release zip | - |
@@ -40,6 +40,23 @@ which Windows 10 and 11 already have).
 
 The game folder is found through Steam's library list. Override with `--game DIR`, the `KSP2` environment
 variable, or point straight at the logs with `--logs DIR`.
+
+## Live page
+
+`http://localhost:8650/live` follows the newest session while the game writes it (Crucible saves its files every
+second). It shows frame time and memory charts with scene loads marked, the latest figures, scene loads, exceptions
+grouped by mod, recent hitches and events. A status line on top says what the game is doing:
+
+| Status | Meaning |
+|---|---|
+| Game running / Loading a scene | new data is arriving |
+| Paused for a heap census | Crucible's own pause (it can take minutes), not a fault |
+| No new frame data for N s (amber) | one long frame so far; a scene load starts with a frame of up to ~9 s |
+| GAME NOT RESPONDING (red) | no data for 20 s (90 s during a scene load) while the game process is alive |
+| The game is not running ... no clean exit (red) | crash, kill or power loss; the last data stays on the page |
+| Session ended | the game closed cleanly |
+
+Because the viewer runs outside the game, the page keeps working when the game hangs or crashes.
 
 ## Safety
 

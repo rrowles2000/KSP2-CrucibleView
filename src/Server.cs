@@ -15,9 +15,10 @@ namespace CrucibleView
     {
         readonly Sessions sessions;
         readonly string game;
+        readonly LiveFeed feed;
         int port;
 
-        public Server(Sessions s, string game) { sessions = s; this.game = game; }
+        public Server(Sessions s, string game) { sessions = s; this.game = game; feed = new LiveFeed(s); }
 
         public int Run(int wantPort, bool openBrowser)
         {
@@ -55,6 +56,19 @@ namespace CrucibleView
                 {
                     case "/": Send(res, 200, "text/html", Pages.SessionList(sessions, game)); return;
                     case "/report": Report(res, q); return;
+                    case "/live":
+                    {
+                        string want = q["s"], dir = string.IsNullOrEmpty(want) ? null : sessions.Dir(want);
+                        Send(res, 200, "text/html", LivePage.Html(dir == null ? null : Path.GetFileName(dir)));
+                        return;
+                    }
+                    case "/api/live":
+                    {
+                        double w = 300; double.TryParse(q["w"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w);
+                        if (w < 30 || w > 3600 || double.IsNaN(w)) w = 300;
+                        Send(res, 200, "application/json", feed.Json(q["s"], w));
+                        return;
+                    }
                     case "/favicon.ico": Send(res, 404, "text/plain", ""); return;
                     default: Send(res, 404, "text/html", Pages.Error("Not found", req.Url.AbsolutePath)); return;
                 }
